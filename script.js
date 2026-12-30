@@ -687,22 +687,6 @@ function mountScreenplay(pdf, viewer) {
   });
 }
 
-// GitHub Pages rebuilds the PDF list on each upload. Avoid requesting a
-// missing file (and serving the site's HTML redirect to PDF.js).
-async function screenplayUploaded(src) {
-  const response = await fetch(toUrl('/src/scripts/available.txt'), { cache: 'no-cache' });
-  if (!response.ok) return false;
-  const files = await response.text();
-  if (files.startsWith('---')) {
-    // Local static servers serve the unprocessed template and list the directory.
-    const directory = await fetch(toUrl('/src/scripts/'));
-    const listing = new DOMParser().parseFromString(await directory.text(), 'text/html');
-    const filename = src.split('/').pop();
-    return Array.from(listing.links).some((link) => link.getAttribute('href') === filename);
-  }
-  return files.split(/\r?\n/).some((path) => path && toUrl(path) === src);
-}
-
 async function initScreenplayViewer() {
   const viewer = document.querySelector('[data-screenplay-viewer]');
   if (!viewer) return;
@@ -710,19 +694,21 @@ async function initScreenplayViewer() {
   const status = viewer.querySelector('[data-screenplay-status]');
   const controls = viewer.querySelector('.screenplay-controls');
   const download = controls.querySelector('a[download]');
+  const { data, error } = await window.WorkPages.fetchScreenplayPdf(src);
+  if (!viewer.isConnected) return;
+  if (error) {
+    status.textContent = error;
+    return;
+  }
+  download.href = src;
+  controls.hidden = false;
   try {
-    if (viewer.hasAttribute('data-optional-pdf') && !(await screenplayUploaded(src))) {
-      status.textContent = 'script unavailable.';
-      return;
-    }
-    download.href = src;
-    controls.hidden = false;
     const pdfjs = await loadPdfJsModule();
     if (!viewer.isConnected) return;
-    const pdf = await pdfjs.getDocument(src).promise;
+    const pdf = await pdfjs.getDocument({ data }).promise;
     if (viewer.isConnected) mountScreenplay(pdf, viewer);
   } catch {
-    status.textContent = 'script could not be loaded.';
+    status.textContent = 'script could not be rendered.';
     // Keep the direct download available if the reader itself failed.
     controls.replaceChildren(download);
   }
