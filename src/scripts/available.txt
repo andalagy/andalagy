@@ -1,0 +1,7 @@
+---
+---
+{% for file in site.static_files %}
+{% if file.path contains '/src/scripts/' and file.extname == '.pdf' %}
+{{ file.path }}
+{% endif %}
+{% endfor %}

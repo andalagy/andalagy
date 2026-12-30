@@ -18,18 +18,21 @@
 
   function filmContentView(film, cleanId) {
     const urls = window.YouTubeUtils.getVideoUrls(cleanId);
+    const { lower } = window.AppUtils;
+    const metadata = [film.year, film.runtime, film.role]
+      .filter(Boolean)
+      .map((value) => `<span class="meta-item">${lower(value)}</span>`)
+      .join(' · ');
     return `<section class="page-section detail" data-anim-key="film:${cleanId}:section" data-reveal="section">
       <div class="player-wrap" data-player-wrap data-film-id="${cleanId}" data-anim-key="film:${cleanId}:player" data-reveal="section">
         <div class="player-ratio">
-          <div data-film-embed-mount data-film-title="${window.AppUtils.lower(film.title)}"></div>
+          <div data-film-embed-mount></div>
         </div>
         <a class="player-watch-link" target="_blank" rel="noopener noreferrer" href="${urls.watch}">view on youtube</a>
       </div>
-      <h1 data-anim-key="film:${cleanId}:title" data-reveal="heading">${window.AppUtils.lower(film.title)}</h1>
-      <p data-anim-key="film:${cleanId}:statement" data-reveal="text">${window.AppUtils.lower(film.statement)}</p>
-      <div class="detail-meta-static" data-no-reveal>
-        <p class="meta"><span class="meta-item">${window.AppUtils.lower(film.year)}</span> · <span class="meta-item">${window.AppUtils.lower(film.runtime)}</span> · <span class="meta-item">${window.AppUtils.lower(film.role)}</span></p>
-      </div>
+      <h1 data-film-title data-anim-key="film:${cleanId}:title" data-reveal="heading"${film.title ? '' : ' hidden'}>${lower(film.title)}</h1>
+      ${film.statement ? `<p data-anim-key="film:${cleanId}:statement" data-reveal="text">${lower(film.statement)}</p>` : ''}
+      ${metadata ? `<div class="detail-meta-static" data-no-reveal><p class="meta">${metadata}</p></div>` : ''}
     </section>`;
   }
 

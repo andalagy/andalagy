@@ -61,6 +61,18 @@
     return `${YOUTUBE_HOSTS.watch}/watch?v=${encodeURIComponent(videoId)}`;
   }
 
+  async function fetchVideoTitle(videoId) {
+    const watch = buildWatchUrl(videoId);
+    if (!watch) return '';
+    const url = new URL('/oembed', YOUTUBE_HOSTS.watch);
+    url.searchParams.set('url', watch);
+    url.searchParams.set('format', 'json');
+    const response = await fetch(url);
+    if (!response.ok) return '';
+    const { title } = await response.json();
+    return typeof title === 'string' ? title.trim() : '';
+  }
+
   function getVideoUrls(videoId) {
     const cleanId = cleanVideoId(videoId);
     if (!cleanId) return null;
@@ -79,6 +91,7 @@
     getYouTubeThumbnailCandidates,
     buildEmbedUrl,
     buildWatchUrl,
+    fetchVideoTitle,
     getVideoUrls
   };
 })(window);
