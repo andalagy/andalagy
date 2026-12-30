@@ -14,11 +14,28 @@
     return window.AppUtils.toUrl(String(src || '').startsWith('/') ? src : `/${src}`);
   }
 
+  async function fetchScreenplayPdf(src) {
+    let data;
+    try {
+      const response = await fetch(src, { cache: 'no-cache' });
+      if (response.status === 404 || response.status === 410) return { error: 'script unavailable.' };
+      if (!response.ok) return { error: 'script could not be loaded.' };
+      data = new Uint8Array(await response.arrayBuffer());
+    } catch {
+      return { error: 'script could not be loaded.' };
+    }
+
+    // A static host may serve an HTML fallback with a successful status.
+    const header = new TextDecoder().decode(data.subarray(0, 1024));
+    if (!header.includes('%PDF-')) return { error: 'invalid pdf response.' };
+    return { data };
+  }
+
   function screenplayViewer(item) {
     if (!item.pdfUrl) return '<p class="screenplay-status">script unavailable.</p>';
     const src = pdfUrl(item.pdfUrl);
     const title = window.AppUtils.lower(item.title);
-    return `<div class="screenplay-viewer" data-screenplay-viewer data-pdf-src="${escapeHtml(src)}"${item.optionalPdf ? ' data-optional-pdf' : ''} aria-label="${escapeHtml(title)} screenplay" tabindex="0">
+    return `<div class="screenplay-viewer" data-screenplay-viewer data-pdf-src="${escapeHtml(src)}" aria-label="${escapeHtml(title)} screenplay" tabindex="0">
       <div class="screenplay-controls" aria-label="screenplay controls" hidden>
         <button type="button" data-page-previous aria-label="previous screenplay page" disabled>previous</button>
         <span class="screenplay-page-count" data-page-count aria-live="polite">page — / —</span>
@@ -53,5 +70,6 @@
   }
 
   window.WorkPages = window.WorkPages || {};
+  window.WorkPages.fetchScreenplayPdf = fetchScreenplayPdf;
   window.WorkPages.scriptDetailView = scriptDetailView;
 })();
