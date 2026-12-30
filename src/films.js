@@ -1,13 +1,17 @@
-//store films
+// Display order is manual. An empty password makes a film public.
 (function attachFilmsContent(globalScope) {
   const films = [
+    {
+      youtubeId: 'HwtX4LI5VvI',
+      password: ''
+    },
     {
       youtubeId: '4uJzOTmVHKQ',
       title: 'northern mockingbird',
       year: '2025',
       runtime: '3 min',
       role: 'director',
-      password: 'secret',
+      password: '',
       statement: 'finding the bird in a place that no longer remembers it.'
     },
     {

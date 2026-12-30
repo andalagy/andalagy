@@ -18,22 +18,16 @@
     if (!item.pdfUrl) return '<p class="screenplay-status">script unavailable.</p>';
     const src = pdfUrl(item.pdfUrl);
     const title = window.AppUtils.lower(item.title);
-    return `<div class="screenplay-viewer" data-screenplay-viewer data-pdf-src="${escapeHtml(src)}" aria-label="${escapeHtml(title)} screenplay" tabindex="0">
-      <div class="screenplay-controls" aria-label="screenplay controls">
-        <button type="button" data-page-previous aria-label="previous screenplay page">previous</button>
+    return `<div class="screenplay-viewer" data-screenplay-viewer data-pdf-src="${escapeHtml(src)}"${item.optionalPdf ? ' data-optional-pdf' : ''} aria-label="${escapeHtml(title)} screenplay" tabindex="0">
+      <div class="screenplay-controls" aria-label="screenplay controls" hidden>
+        <button type="button" data-page-previous aria-label="previous screenplay page" disabled>previous</button>
         <span class="screenplay-page-count" data-page-count aria-live="polite">page — / —</span>
-        <button type="button" data-page-next aria-label="next screenplay page">next</button>
-        <a href="${escapeHtml(src)}" download>download pdf</a>
+        <button type="button" data-page-next aria-label="next screenplay page" disabled>next</button>
+        <a download>download pdf</a>
       </div>
       <p class="screenplay-status" data-screenplay-status role="status">loading script…</p>
       <div class="screenplay-pages" data-screenplay-pages aria-label="screenplay pages"></div>
     </div>`;
-  }
-
-  function pageCountLabel(pageCount) {
-    const count = Number(pageCount);
-    if (!Number.isInteger(count) || count < 1) return 'pages unavailable';
-    return `${count} ${count === 1 ? 'page' : 'pages'}`;
   }
 
   function scriptDetailView(slug) {
@@ -51,8 +45,8 @@
     return `<section class="page-section script-detail page page--script-detail">
       <h1>${window.AppUtils.lower(item.title)}</h1>
       ${item.synopsis ? `<p class="script-synopsis">${escapeHtml(window.AppUtils.lower(item.synopsis))}</p>` : ''}
-      <div class="detail-meta-static script-meta" data-no-reveal>
-        <p class="meta"><span class="meta-item">${escapeHtml(item.year)}</span> · <span class="meta-item" data-script-page-total>${pageCountLabel(item.pageCount)}</span></p>
+      <div class="detail-meta-static script-meta" data-no-reveal${item.year ? '' : ' hidden'}>
+        <p class="meta">${item.year ? `<span class="meta-item">${escapeHtml(item.year)}</span>` : ''}<span class="meta-item" data-script-page-total hidden></span></p>
       </div>
       <article>${screenplayViewer(item)}</article>
     </section>`;

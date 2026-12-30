@@ -686,8 +686,7 @@ body.intro-active #grain-layer {
   will-change: transform;
 }
 
-.film-image,
-.thumb-placeholder {
+.film-image {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -725,12 +724,7 @@ body.intro-active #grain-layer {
   transform: rotate(-8deg);
 }
 
-.thumb-placeholder {
-  background: linear-gradient(160deg, rgba(45, 47, 56, 0.88), rgba(20, 21, 28, 0.96));
-}
-
 .work-title {
-  margin: 0.7rem 0 0;
   font-weight: 400;
   letter-spacing: 0.015em;
   transition: text-shadow 0.14s ease-out;
@@ -749,17 +743,6 @@ body.intro-active #grain-layer {
   text-shadow: 0 2px 12px rgba(5, 6, 10, 0.85);
   display: -webkit-box;
   -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.work-subtitle {
-  margin: 0.3rem 0 0;
-  color: rgba(224, 223, 219, 0.68);
-  font-size: 0.88rem;
-  line-height: 1.35;
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -803,13 +786,10 @@ body.intro-active #grain-layer {
 
 .work-card-link:hover .film-image,
 .work-card-link:hover .script-cover,
-.work-card-link:hover .thumb-placeholder,
 .work-card-link:focus-visible .film-image,
 .work-card-link:focus-visible .script-cover,
-.work-card-link:focus-visible .thumb-placeholder,
 .work-card-link:focus-within .film-image,
-.work-card-link:focus-within .script-cover,
-.work-card-link:focus-within .thumb-placeholder {
+.work-card-link:focus-within .script-cover {
   filter: brightness(1.04) contrast(1.03) saturate(1.02) blur(0.7px);
   transform: translate3d(1px, -2px, 0) scale(1.012);
 }
@@ -972,11 +952,15 @@ body.intro-active #grain-layer {
   width: 100%;
 }
 
+.script-meta .meta-item + .meta-item::before { content: ' · '; }
+
 .screenplay-viewer {
   position: relative;
   width: 100%;
   margin-top: clamp(1.5rem, 4vw, 3.5rem);
 }
+
+.screenplay-controls[hidden] { display: none; }
 
 .screenplay-controls {
   position: sticky;
@@ -1019,9 +1003,8 @@ body.intro-active #grain-layer {
 .screenplay-page-count { min-width: 6.6rem; text-align: center; }
 
 .screenplay-status {
-  min-height: clamp(500px, 115vw, 920px);
   margin: 0;
-  padding-top: 18vh;
+  padding-block: 2rem;
   color: var(--muted);
   font-size: 0.75rem;
   letter-spacing: 0.06em;
@@ -1276,8 +1259,7 @@ body.slate-flash::after {
     box-shadow: none;
   }
 
-  .work-card-link:hover .film-image,
-  .work-card-link:hover .thumb-placeholder {
+  .work-card-link:hover .film-image {
     transform: none;
     filter: brightness(0.95) blur(0);
   }

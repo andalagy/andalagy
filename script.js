@@ -207,17 +207,6 @@ function cleanVideoId(id) {
     || '';
 }
 
-function thumbCandidates(id) {
-  return window.YouTubeUtils.getVideoUrls(id)?.thumbnails || [];
-}
-
-function renderYouTubeThumbnail({ id, alt, className = '', loading = 'lazy' }) {
-  const safeId = cleanVideoId(id);
-  if (!safeId) return `<div class="thumb-placeholder" role="img" aria-label="${alt}"></div>`;
-  const classes = className ? ` class="${className}"` : '';
-  return `<img${classes} src="" alt="${alt}" loading="${loading}" data-youtube-thumb="1" data-youtube-id="${safeId}" />`;
-}
-
 function filmDetailPath(id) {
   const safeId = cleanVideoId(id);
   return `/films/${encodeURIComponent(safeId)}`;
@@ -226,12 +215,11 @@ function filmDetailPath(id) {
 function filmCard(film, index = 0) {
   const cleanId = cleanVideoId(film.youtubeId);
   if (!cleanId) return '';
-  const filmPath = filmDetailPath(cleanId);
+  const thumbnail = window.YouTubeUtils.getVideoUrls(cleanId).thumbnails[0];
   return workCard({
-    href: filmPath,
-    title: film.title,
-    description: film.statement,
-    mediaMarkup: renderYouTubeThumbnail({ id: cleanId, alt: `${lower(film.title)} thumbnail`, className: 'film-image' }),
+    href: filmDetailPath(cleanId),
+    title: film.title || 'view film',
+    mediaMarkup: `<img class="film-image" src="${thumbnail}" loading="lazy" alt="" />`,
     cardClass: 'film-card',
     animKey: `films:card:${cleanId}`,
     staggerIndex: index
@@ -248,28 +236,22 @@ function scriptDetailPath(slug) {
 }
 
 function scriptCard(item, index = 0) {
-  const mediaMarkup = `<div class="script-cover" aria-hidden="true"><span class="script-haze"></span></div>`;
+  const mediaMarkup = `<div class="script-cover" aria-hidden="true"><span class="script-haze"></span></div>
+    <h3 class="work-title work-title--in-tile">${lower(item.title)}</h3>`;
   return workCard({
     href: scriptDetailPath(item.slug),
     title: item.title,
     mediaMarkup,
     cardClass: 'script-card',
-    titleInTile: true,
     animKey: `scripts:card:${item.slug}`,
     staggerIndex: index
   });
 }
 
-function workCard({ href, title, description, mediaMarkup, cardClass = '', titleClass = '', titleInTile = false, subtitleClass = 'work-subtitle', animKey = '', staggerIndex = 0 }) {
-  const subtitle = lower(description || '').trim();
+function workCard({ href, title, mediaMarkup, cardClass, animKey, staggerIndex }) {
   return `<article class="work-card ${cardClass}" data-anim-key="${animKey}" data-reveal="card" data-reveal-stagger="${staggerIndex}">
     <a href="${toUrl(href)}" data-link="${href}" class="work-card-link" data-echo-target data-anim-key="${animKey}:link" data-reveal="link" data-reveal-stagger="${staggerIndex}" aria-label="${lower(title)}">
-      <div class="work-tile">
-        ${mediaMarkup}
-        ${titleInTile ? `<h3 class="work-title work-title--in-tile ${titleClass}">${lower(title)}</h3>` : ''}
-      </div>
-      ${titleInTile ? '' : `<h3 class="work-title ${titleClass}">${lower(title)}</h3>`}
-      ${subtitle ? `<p class="${subtitleClass}">${subtitle}</p>` : ''}
+      <div class="work-tile">${mediaMarkup}</div>
     </a>
   </article>`;
 }
@@ -539,7 +521,6 @@ function useRevealOnce() {
 function bindDynamicInteractions() {
   applyScrollDissolve();
   useRevealOnce();
-  initYouTubeThumbnailFallbacks();
   initScreenplayViewer();
   initContentGate();
 
@@ -662,10 +643,11 @@ function mountScreenplay(pdf, viewer) {
     return shell;
   });
   status.hidden = true;
-  count.textContent = `page 1 / ${pdf.numPages}`;
-  const detailPageCount = viewer.closest('.script-detail')?.querySelector('[data-script-page-total]');
-  if (detailPageCount) detailPageCount.textContent = `${pdf.numPages} ${pdf.numPages === 1 ? 'page' : 'pages'}`;
-  viewer.querySelector('[data-page-previous]').disabled = true;
+  const meta = viewer.closest('.script-detail').querySelector('.script-meta');
+  const detailPageCount = meta.querySelector('[data-script-page-total]');
+  detailPageCount.textContent = `${pdf.numPages} ${pdf.numPages === 1 ? 'page' : 'pages'}`;
+  detailPageCount.hidden = false;
+  meta.hidden = false;
 
   let currentPage = 1;
   const updateCurrent = (page) => {
@@ -674,10 +656,15 @@ function mountScreenplay(pdf, viewer) {
     viewer.querySelector('[data-page-previous]').disabled = page === 1;
     viewer.querySelector('[data-page-next]').disabled = page === pdf.numPages;
   };
-  const pageObserver = new IntersectionObserver((entries) => {
-    const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-    if (visible) updateCurrent(Number(visible.target.dataset.page));
-  }, { rootMargin: '-25% 0px -55%', threshold: [0, 0.25, 0.6] });
+  updateCurrent(1);
+  // Track the reading position just below the controls. A short title page
+  // can be entirely visible alongside a much longer second page.
+  const readingLine = parseFloat(getComputedStyle(shells[0]).scrollMarginTop) + 1;
+  const pageObserver = new IntersectionObserver(() => {
+    if (!viewer.isConnected) return;
+    const first = shells.findIndex((shell) => shell.getBoundingClientRect().bottom > readingLine);
+    if (first !== -1) updateCurrent(first + 1);
+  }, { rootMargin: `-${readingLine}px 0px 0px` });
   const rendering = shells.map((shell) => {
     pageObserver.observe(shell);
     return renderScreenplayPage(pdf, Number(shell.dataset.page), shell);
@@ -686,39 +673,59 @@ function mountScreenplay(pdf, viewer) {
     status.hidden = false;
     status.textContent = 'script could not be rendered.';
   });
-  const goTo = (offset) => shells[Math.min(pdf.numPages, Math.max(1, currentPage + offset)) - 1]
-    .scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  const goTo = (offset) => {
+    const page = Math.min(pdf.numPages, Math.max(1, currentPage + offset));
+    updateCurrent(page);
+    shells[page - 1].scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  };
   viewer.querySelector('[data-page-previous]').addEventListener('click', () => goTo(-1));
   viewer.querySelector('[data-page-next]').addEventListener('click', () => goTo(1));
   viewer.addEventListener('keydown', (event) => {
-    if (event.key === 'PageUp' || event.key === 'ArrowLeft') goTo(-1);
-    if (event.key === 'PageDown' || event.key === 'ArrowRight') goTo(1);
+    if (!['PageUp', 'PageDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    goTo(event.key === 'PageUp' || event.key === 'ArrowLeft' ? -1 : 1);
   });
 }
 
-function initScreenplayViewer() {
+// GitHub Pages rebuilds the PDF list on each upload. Avoid requesting a
+// missing file (and serving the site's HTML redirect to PDF.js).
+async function screenplayUploaded(src) {
+  const response = await fetch(toUrl('/src/scripts/available.txt'), { cache: 'no-cache' });
+  if (!response.ok) return false;
+  const files = await response.text();
+  if (files.startsWith('---')) {
+    // Local static servers serve the unprocessed template and list the directory.
+    const directory = await fetch(toUrl('/src/scripts/'));
+    const listing = new DOMParser().parseFromString(await directory.text(), 'text/html');
+    const filename = src.split('/').pop();
+    return Array.from(listing.links).some((link) => link.getAttribute('href') === filename);
+  }
+  return files.split(/\r?\n/).some((path) => path && toUrl(path) === src);
+}
+
+async function initScreenplayViewer() {
   const viewer = document.querySelector('[data-screenplay-viewer]');
   if (!viewer) return;
-  loadPdfJsModule()
-    .then((pdfjsLib) => pdfjsLib.getDocument(viewer.dataset.pdfSrc).promise)
-    .then((pdf) => { if (viewer.isConnected) mountScreenplay(pdf, viewer); })
-    .catch(() => {
-      const status = viewer.querySelector('[data-screenplay-status]');
-      if (status) status.textContent = 'script could not be loaded.';
-    });
-}
-
-function initYouTubeThumbnailFallbacks() {
-  document.querySelectorAll('img[data-youtube-thumb="1"]').forEach((img) => {
-    const id = String(img.dataset.youtubeId || '').trim();
-    const list = thumbCandidates(id);
-    if (!list.length) return;
-
-    const selected = list[0];
-    if (img.getAttribute('src') !== selected) {
-      img.src = selected;
+  const src = viewer.dataset.pdfSrc;
+  const status = viewer.querySelector('[data-screenplay-status]');
+  const controls = viewer.querySelector('.screenplay-controls');
+  const download = controls.querySelector('a[download]');
+  try {
+    if (viewer.hasAttribute('data-optional-pdf') && !(await screenplayUploaded(src))) {
+      status.textContent = 'script unavailable.';
+      return;
     }
-  });
+    download.href = src;
+    controls.hidden = false;
+    const pdfjs = await loadPdfJsModule();
+    if (!viewer.isConnected) return;
+    const pdf = await pdfjs.getDocument(src).promise;
+    if (viewer.isConnected) mountScreenplay(pdf, viewer);
+  } catch {
+    status.textContent = 'script could not be loaded.';
+    // Keep the direct download available if the reader itself failed.
+    controls.replaceChildren(download);
+  }
 }
 
 function setupSlateLightSeed() {
@@ -747,16 +754,28 @@ function mountFilmEmbed() {
   const iframe = document.createElement('iframe');
   iframe.dataset.filmIframe = '';
   iframe.dataset.filmId = id;
-  iframe.title = mount.dataset.filmTitle || lower(film.title);
+  iframe.title = lower(film.title) || 'youtube video';
   // Detail videos are the primary content, so request them immediately. An
   // explicit origin referrer also gives YouTube the client identity required
   // by player error 153 without exposing the route or password-gate state.
   iframe.loading = 'eager';
   iframe.referrerPolicy = 'origin';
-  iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+  iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
+  if (navigator.share) iframe.allow += '; web-share';
   iframe.allowFullscreen = true;
   iframe.src = urls.embed;
   mount.replaceWith(iframe);
+
+  // An unavailable title must never delay the player or its watch link.
+  if (!film.title) {
+    const heading = wrap.closest('.detail').querySelector('[data-film-title]');
+    window.YouTubeUtils.fetchVideoTitle(id).then((title) => {
+      if (!title || !heading.isConnected) return;
+      heading.textContent = lower(title);
+      heading.hidden = false;
+      iframe.title = lower(title);
+    }).catch(() => {});
+  }
 }
 
 function runSessionLoadOverlay() {
