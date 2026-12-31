@@ -55,6 +55,9 @@ const DREAM_TUNING = {
 const REVEAL_EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 
 const app = document.querySelector('#app');
+const siteTitle = document.title;
+const descriptionMeta = document.querySelector('meta[name="description"]');
+const siteDescription = descriptionMeta.content;
 const cursor = document.querySelector('.cursor');
 const dreamStack = document.querySelector('.dream-stack');
 const whisperLine = document.querySelector('[data-whisper]');
@@ -534,7 +537,7 @@ function bindDynamicInteractions() {
   setupMemorySubtitle();
   setupHoverDust();
 
-  mountFilmEmbed();
+  updateFilmDetail();
 }
 
 function initContentGate() {
@@ -724,12 +727,14 @@ function setupSlateLightSeed() {
   slate.style.setProperty('--slate-delay-c', `${SLATE_LIGHT_SEED.delayC}s`);
 }
 
-function mountFilmEmbed() {
+function updateFilmDetail() {
   const wrap = document.querySelector('[data-player-wrap]');
-  if (!wrap) return;
+  const id = wrap && cleanVideoId(wrap.dataset.filmId);
+  const film = id && FILMS.find((item) => cleanVideoId(item.youtubeId) === id);
 
-  const id = cleanVideoId(wrap.dataset.filmId || '');
-  const film = FILMS.find((item) => cleanVideoId(item.youtubeId) === id);
+  const metadata = film?.usePageMetadata ? film : null;
+  document.title = lower(metadata?.title) || siteTitle;
+  descriptionMeta.content = lower(metadata?.statement) || siteDescription;
   if (!film) return;
 
   const urls = window.YouTubeUtils.getVideoUrls(id);

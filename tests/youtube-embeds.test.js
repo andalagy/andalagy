@@ -12,17 +12,17 @@ function runBrowserScript(path, window = {}, globals = {}) {
 const window = runBrowserScript('youtube-utils.js');
 runBrowserScript('src/films.js', window);
 
-const existing = {
+const expected = {
+  HwtX4LI5VvI: 'job delivered',
   '4uJzOTmVHKQ': 'northern mockingbird',
   qaAV4v811j8: 'the man who waters concrete',
   '-vp76Gp6zoI': 'bohemian rhapsody',
   '9pLS3b_b_oM': 'echoes of tomorrow'
 };
 
-assert.equal(window.FILMS_DATA[0].youtubeId, 'HwtX4LI5VvI');
 assert.deepEqual(
-  Array.from(window.FILMS_DATA.slice(1), ({ youtubeId, title }) => [youtubeId, title]),
-  Object.entries(existing)
+  Array.from(window.FILMS_DATA, ({ youtubeId, title }) => [youtubeId, title]),
+  Object.entries(expected)
 );
 
 for (const film of window.FILMS_DATA) {
@@ -57,8 +57,8 @@ assert.doesNotMatch(detailRenderer, /youtube(?:-nocookie)?\.com\/(?:embed|watch)
 
 assert.equal(window.YouTubeUtils.getVideoUrls(' not-an-id '), null);
 
-test('the new film uses the original YouTube title when available', async () => {
-  const id = window.FILMS_DATA[0].youtubeId;
+test('YouTube title lookup remains available for films without a configured title', async () => {
+  const id = 'abcdefghijk';
   const { YouTubeUtils } = runBrowserScript('youtube-utils.js', {}, {
     async fetch(url) {
       assert.equal(url.origin + url.pathname, 'https://www.youtube.com/oembed');
@@ -70,17 +70,31 @@ test('the new film uses the original YouTube title when available', async () => 
   assert.equal(await YouTubeUtils.fetchVideoTitle(id), 'Original Title');
 });
 
-test('missing metadata leaves the player and watch link available without empty separators', () => {
-  window.AppUtils = {
-    lower: (text) => String(text || '').toLowerCase(),
-    cleanVideoId: window.YouTubeUtils.cleanVideoId,
-    protectedContentView: ({ renderContent }) => renderContent()
-  };
-  window.APP_DATA = { films: window.FILMS_DATA };
-  runBrowserScript('src/pages/film-detail.js', window);
-  const detail = window.WorkPages.filmDetailView('HwtX4LI5VvI');
-  assert.match(detail, /data-film-embed-mount/);
+function renderFilmDetail(film) {
+  const page = runBrowserScript('src/pages/film-detail.js', {
+    YouTubeUtils: window.YouTubeUtils,
+    APP_DATA: { films: [film] },
+    AppUtils: {
+      lower: (text) => String(text || '').toLowerCase(),
+      cleanVideoId: window.YouTubeUtils.cleanVideoId,
+      protectedContentView: ({ renderContent }) => renderContent()
+    }
+  });
+  return page.WorkPages.filmDetailView(film.youtubeId);
+}
+
+test('job delivered renders its configured title, tagline and standard film credits', () => {
+  const detail = renderFilmDetail(window.FILMS_DATA[0]);
+  assert.match(detail, /<h1 data-film-title[^>]*data-reveal="heading">job delivered<\/h1>/);
+  assert.match(detail, /<p [^>]*data-reveal="text">office romance\.<\/p>/);
+  assert.ok(detail.includes('<span class="meta-item">2026</span> · <span class="meta-item">5 min</span> · <span class="meta-item">director</span>'));
   assert.match(detail, /href="https:\/\/www.youtube.com\/watch\?v=HwtX4LI5VvI"/);
+});
+
+test('missing metadata leaves the player and watch link available without empty separators', () => {
+  const detail = renderFilmDetail({ youtubeId: 'abcdefghijk' });
+  assert.match(detail, /data-film-embed-mount/);
+  assert.match(detail, /href="https:\/\/www.youtube.com\/watch\?v=abcdefghijk"/);
   assert.doesNotMatch(detail, /undefined|null| · |under development/);
 });
 

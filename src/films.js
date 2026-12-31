@@ -3,7 +3,13 @@
   const films = [
     {
       youtubeId: 'HwtX4LI5VvI',
-      password: ''
+      title: 'job delivered',
+      year: '2026',
+      runtime: '5 min',
+      role: 'director',
+      password: '',
+      statement: 'office romance.',
+      usePageMetadata: true
     },
     {
       youtubeId: '4uJzOTmVHKQ',
